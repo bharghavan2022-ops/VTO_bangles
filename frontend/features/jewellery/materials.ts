@@ -49,7 +49,7 @@ export function metalMaterial(metal: MetalId, finish: "polished" | "textured" = 
       roughness: METAL_ROUGHNESS[metal] + (finish === "textured" ? 0.12 : 0),
       clearcoat: finish === "polished" ? 0.35 : 0,
       clearcoatRoughness: 0.08,
-      envMapIntensity: 1.25,
+      envMapIntensity: 1.55,
     });
     cache.set(key, m);
   }
@@ -73,7 +73,7 @@ export function gemMaterial(gem: GemId, quality: Quality, cabochon = false): THR
     metalness: diamond ? 0.92 : 0.35,
     roughness: cabochon ? 0.12 : 0.02,
     envMap: gemEnvironment(),
-    envMapIntensity: diamond ? 2.4 : 1.6,
+    envMapIntensity: diamond ? 2.9 : 1.8,
     clearcoat: 1,
     clearcoatRoughness: 0,
     iridescence: diamond ? 0.55 : 0.1, // thin-film "fire"
@@ -96,8 +96,52 @@ export function gemMaterial(gem: GemId, quality: Quality, cabochon = false): THR
   return m;
 }
 
-/** Depth-only material: writes depth but no colour, hiding jewellery that passes "behind" skin. */
-export const occluderMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+/**
+ * Depth-only material: writes depth but no colour, hiding jewellery that passes "behind" skin.
+ * It also marks the limb's silhouette in the stencil buffer so contact shadows land only on skin.
+ */
+export const occluderMaterial = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: true,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.AlwaysStencilFunc,
+  stencilZPass: THREE.ReplaceStencilOp,
+});
+
+/**
+ * Soft contact shadow / ambient occlusion where metal meets skin. Drawn as a fat torus around the
+ * band, darkest where it faces the camera and fading to nothing at its edges, clipped to the
+ * limb's stencil mask so it never darkens the background.
+ */
+export function contactShadowMaterial(strength: number) {
+  return new THREE.ShaderMaterial({
+    uniforms: { strength: { value: strength } },
+    vertexShader: /* glsl */ `
+      varying float vFacing;
+      void main() {
+        vec3 n = normalize(normalMatrix * normal);
+        vFacing = n.z;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float strength;
+      varying float vFacing;
+      void main() {
+        // Steep falloff: dark right under the band, gone within a couple of millimetres.
+        float a = strength * pow(clamp(vFacing, 0.0, 1.0), 7.0);
+        gl_FragColor = vec4(0.06, 0.04, 0.03, a);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    stencilWrite: true,
+    stencilRef: 1,
+    stencilFunc: THREE.EqualStencilFunc,
+    stencilFail: THREE.KeepStencilOp,
+    stencilZFail: THREE.KeepStencilOp,
+    stencilZPass: THREE.KeepStencilOp,
+  });
+}
 
 export function disposeMaterialCache() {
   cache.forEach((m) => m.dispose());

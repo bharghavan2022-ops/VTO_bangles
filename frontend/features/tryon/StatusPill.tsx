@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
 import type { SessionStatus } from "./session";
 
 const DOT: Record<SessionStatus["phase"], string> = {
@@ -35,10 +36,16 @@ export function StatusPill({ s, showStats }: { s: SessionStatus; showStats: bool
   );
 }
 
+/** Status hint that fades after a few seconds so it never sits on top of the jewellery. */
 export function Hint({ text }: { text: string }) {
+  const [hidden, setHidden] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setHidden(text), 4500);
+    return () => clearTimeout(t);
+  }, [text]);
   return (
     <AnimatePresence mode="wait">
-      {text && (
+      {text && hidden !== text && (
         <motion.p
           key={text}
           initial={{ opacity: 0, y: 6 }}

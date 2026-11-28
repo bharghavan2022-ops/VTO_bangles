@@ -77,6 +77,24 @@ export default function Studio() {
   const [flash, setFlash] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
+  // Height of the control dock (buttons + rail). Photos, and the camera on wide screens, are fitted
+  // into the space above it so the wrist or neck never ends up hidden underneath the controls.
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockH, setDockH] = useState(0);
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 768px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onMq = () => setWide(mq.matches);
+    mq.addEventListener("change", onMq);
+    const el = dockRef.current;
+    const ro = el ? new ResizeObserver(() => setDockH(el.offsetHeight)) : null;
+    if (el && ro) ro.observe(el);
+    return () => {
+      mq.removeEventListener("change", onMq);
+      ro?.disconnect();
+    };
+  }, [mode]);
+
   // The initial look comes from the URL until the user changes it.
   const seed = useMemo(() => {
     if (!products.length) return [];
@@ -300,11 +318,15 @@ export default function Studio() {
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
 
       {/* Stage */}
-      <div ref={stageRef} className={`absolute inset-0 transition-opacity duration-700 ${mode === "gate" ? "opacity-0" : "opacity-100"}`}>
+      <div
+        ref={stageRef}
+        className={`absolute inset-x-0 top-0 transition-opacity duration-700 ${mode === "gate" ? "opacity-0" : "opacity-100"}`}
+        style={{ bottom: mode === "photo" || wide ? dockH : 0 }}
+      >
         <canvas
           key={quality}
           ref={canvasRef}
-          className="h-full w-full object-cover md:object-contain"
+          className={`h-full w-full ${mode === "photo" ? "object-contain" : "object-cover md:object-contain"}`}
           style={{ transform: mirrored ? "scaleX(-1)" : undefined }}
           aria-label="Virtual try-on view"
         />
@@ -400,6 +422,7 @@ export default function Studio() {
             </div>
           )}
 
+          <div ref={dockRef}>
           <div className="mb-4 flex items-center justify-center gap-6">
             <button onClick={() => setPanel((v) => !v)} className={`glass grid h-12 w-12 place-items-center rounded-full ${panel ? "!bg-white !text-ink" : ""}`} aria-label="Adjust placement" aria-pressed={panel}>
               <Sliders size={20} />
@@ -423,6 +446,7 @@ export default function Studio() {
               onLayer={layer}
               canLayer={canLayer}
             />
+          </div>
           </div>
         </div>
       )}

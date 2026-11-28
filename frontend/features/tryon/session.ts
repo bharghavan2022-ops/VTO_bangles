@@ -4,6 +4,8 @@ import type { FingerName, TrackerKind } from "@/lib/types";
 import { type Quality } from "../jewellery/materials";
 import { TryOnRenderer, type LightReading, type WornItem } from "../render/TryOnRenderer";
 import { closeAllLandmarkers, getLandmarker, type Landmarker } from "../tracking/landmarkers";
+import { measureWidth, type Probe } from "../tracking/measure";
+import { OneEuro } from "../tracking/oneEuro";
 import { AnchorSolver, type AnchorFrame, type Anchors } from "../tracking/solvers";
 
 export type Phase = "idle" | "loading-model" | "searching" | "tracking" | "manual" | "error";
@@ -115,6 +117,8 @@ export class TryOnSession {
     let a: Anchors | null = null;
     try {
       a = this.solve(this.lm.detect(this.still), null);
+      this.resetWidths();
+      if (a) this.measureLimbs(a, this.still, null);
     } catch (e) {
       console.error(e);
     }
@@ -129,6 +133,55 @@ export class TryOnSession {
       this.lastAnchors = m;
       this.push({ phase: "manual", message: "No landmarks found in this photo. We've placed the piece by hand. Drag and scale to position it.", inferenceMs: ms, confidence: 0 }, true);
     }
+  }
+
+  // ── Limb width measurement (fits bangles/rings to the actual wrist/finger) ──
+  private probeCanvas = document.createElement("canvas");
+  private probeCtx = this.probeCanvas.getContext("2d", { willReadFrequently: true });
+  private widthFilters = new Map<string, OneEuro>();
+  private widths: Record<string, number> = {};
+  private measureTick = 0;
+
+  private measureLimbs(a: Anchors, src: CanvasImageSource, t: number | null) {
+    if (a.kind !== "hand" || !a.wrist || !a.fingers || !this.probeCtx) return;
+    if (t === null || this.measureTick++ % 3 === 0) {
+      const W = this.renderer.W, H = this.renderer.H;
+      const k = Math.min(1, 640 / Math.max(W, H));
+      const pc = this.probeCanvas;
+      pc.width = Math.round(W * k);
+      pc.height = Math.round(H * k);
+      this.probeCtx.drawImage(src, 0, 0, pc.width, pc.height);
+      const probe: Probe = { data: this.probeCtx.getImageData(0, 0, pc.width, pc.height).data, w: pc.width, h: pc.height, k, stageH: H };
+      const run = (key: string, f: AnchorFrame, halfMm: number, lo: number, hi: number) => {
+        const across = new THREE.Vector3(1, 0, 0).applyQuaternion(f.quaternion);
+        const len = Math.hypot(across.x, across.y);
+        if (len < 0.5) return; // limb is pointing at the camera: no reliable cross-section
+        const expected = 2 * halfMm * f.pxPerMm;
+        const raw = measureWidth(probe, f.position.x, f.position.y, across.x / len, across.y / len, expected / 2);
+        if (raw === null) return;
+        // Keep the measurement within a plausible band around the landmark-based estimate so a
+        // merged neighbouring finger or a shadow edge can't produce an absurd fit.
+        const wpx = THREE.MathUtils.clamp(raw, expected * lo, expected * hi);
+        let flt = this.widthFilters.get(key);
+        if (!flt) this.widthFilters.set(key, (flt = new OneEuro(0.5, 0.002)));
+        this.widths[key] = t === null ? wpx : flt.filter(wpx, t);
+      };
+      run("wrist", a.wrist, 27, 0.75, 1.2);
+      for (const [name, f] of Object.entries(a.fingers)) run(name, f, 9, 0.85, 1.2);
+    }
+    a.wrist.widthPx = this.widths.wrist;
+    for (const [name, f] of Object.entries(a.fingers)) f.widthPx = this.widths[name];
+    if (process.env.NODE_ENV !== "production") {
+      (window as unknown as { __vto?: unknown }).__vto = {
+        widths: { ...this.widths },
+        expected: { wrist: 54 * a.wrist.pxPerMm, finger: 18 * a.wrist.pxPerMm },
+      };
+    }
+  }
+
+  private resetWidths() {
+    this.widths = {};
+    this.widthFilters.clear();
   }
 
   private solve(res: unknown, t: number | null): Anchors | null {
@@ -165,9 +218,13 @@ export class TryOnSession {
       }
       const ms = performance.now() - t0;
       this.status.inferenceMs = this.status.inferenceMs * 0.85 + ms * 0.15;
+      if (a) this.measureLimbs(a, v, now / 1000);
       this.renderer.setAnchors(a, now);
       if (a) this.lastAnchors = a;
-      else if (!this.renderer.tracking) this.solver.reset();
+      else if (!this.renderer.tracking) {
+        this.solver.reset();
+        this.resetWidths();
+      }
       this.fpsCount++;
     }
     this.renderer.frame();

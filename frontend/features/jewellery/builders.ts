@@ -21,6 +21,8 @@ export interface Jewel {
   innerRadiusMm?: number;
   /** Width along the axis: used to stack bangles. */
   widthMm?: number;
+  /** Radial metal thickness: used for contact shadows. */
+  thicknessMm?: number;
   dispose(): void;
 }
 
@@ -28,6 +30,9 @@ export interface BuildOptions {
   metal: MetalId;
   quality: Quality;
   size?: string | null;
+  /** "near" = product close-ups (individual chain links); "far" = on-body try-on, where links are
+   * sub-pixel and alias into noise, so fine chains render as a continuous polished wire. */
+  lod?: "near" | "far";
 }
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -144,7 +149,7 @@ function buildBangle(s: BangleSpec, o: BuildOptions): Jewel {
       }
     }
   }
-  return finalize(root, { innerRadiusMm: ri, widthMm: Math.max(s.widthMm, t) });
+  return finalize(root, { innerRadiusMm: ri, widthMm: Math.max(s.widthMm, t), thicknessMm: t });
 }
 
 // ── Rings ────────────────────────────────────────────────────────────────
@@ -171,7 +176,7 @@ function buildRing(s: RingSpec, o: BuildOptions): Jewel {
       const dir = new THREE.Vector3(Math.cos(th), Math.sin(th), 0);
       root.add(placeGem("brilliant", accent, s.stoneMm, dir.clone().multiplyScalar(ri + t * 0.75 + s.stoneMm * 0.1), dir));
     }
-    return finalize(root, { innerRadiusMm: ri, widthMm: s.bandWidthMm });
+    return finalize(root, { innerRadiusMm: ri, widthMm: s.bandWidthMm, thicknessMm: t });
   }
 
   // Knife-edge or comfort band, slightly tapered under the head.
@@ -220,7 +225,7 @@ function buildRing(s: RingSpec, o: BuildOptions): Jewel {
       root.add(prong(base, tip, 0.32, metal));
     }
   }
-  return finalize(root, { innerRadiusMm: ri, widthMm: s.bandWidthMm });
+  return finalize(root, { innerRadiusMm: ri, widthMm: s.bandWidthMm, thicknessMm: t });
 }
 
 // ── Earrings ─────────────────────────────────────────────────────────────
@@ -292,18 +297,32 @@ function buildEarring(s: EarringSpec, o: BuildOptions): Jewel {
 // ── Necklaces ────────────────────────────────────────────────────────────
 const DROP_MM = { choker: 16, princess: 92, matinee: 185 } as const;
 
+/**
+ * A necklace is a closed loop around the neck: high at the nape, dropping to `d` mm below the
+ * suprasternal notch at the front, resting on the chest (which slopes toward the camera).
+ * φ = 0 is the front; the back part is generated too but hidden by the neck occluder.
+ */
 export function necklaceCurve(length: NecklaceSpec["length"]) {
   const d = DROP_MM[length];
-  const zc = 14 + d * 0.12; // the chest slopes toward the camera below the collarbone
-  const pts = [
-    [-34, 64, -30],
-    [-56, 34, -10],
-    [-66, 2 - d * 0.18, 8],
-    [-50 + Math.min(d, 60) * 0.12, -d * 0.62, zc - 4],
-    [0, -d, zc],
-  ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
-  const mirrored = pts.slice(0, -1).reverse().map((p) => new THREE.Vector3(-p.x, p.y, p.z));
-  return new THREE.CatmullRomCurve3([...pts, ...mirrored], false, "centripetal");
+  const a = 58 + Math.min(d, 140) * 0.1; // half-width around the neck base / over the trapezius
+  const b = 50; // half-depth of the neck base
+  const k = length === "choker" ? 1 : length === "princess" ? 1.7 : 2.4; // longer = deeper U
+  const nape = 38; // height of the back of the loop above the notch
+  const pts: THREE.Vector3[] = [];
+  const N = 72;
+  for (let i = 0; i <= N; i++) {
+    const phi = -Math.PI * 0.94 + (i / N) * Math.PI * 1.88;
+    const c = (1 + Math.cos(phi)) / 2; // 1 at the front, 0 at the back
+    const front = Math.pow(c, k);
+    pts.push(
+      new THREE.Vector3(
+        a * Math.sin(phi),
+        nape * (1 - c) - d * front,
+        b * Math.cos(phi) - 8 + d * 0.16 * front, // drapes outward over the chest
+      ),
+    );
+  }
+  return new THREE.CatmullRomCurve3(pts, false, "centripetal");
 }
 
 /** Rope chain: three strands twisted helically around the necklace curve. */
@@ -387,6 +406,9 @@ function buildNecklace(s: NecklaceSpec, o: BuildOptions): Jewel {
       cups.setMatrixAt(i, m);
     }
     root.add(gems, cups);
+  } else if (o.lod === "far" && s.chain === "cable") {
+    const wire = s.chainMm ?? 1.2;
+    root.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, wire * 0.55, 8, false), metal));
   } else {
     root.add(chainMesh(curve, s.chainMm ?? 1.2, s.chain, metal));
   }

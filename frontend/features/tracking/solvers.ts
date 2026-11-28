@@ -20,6 +20,8 @@ export interface AnchorFrame {
   visible: number;
   /** Head roll (earrings); gravity-driven pieces counter-rotate by this. */
   roll?: number;
+  /** Measured apparent limb width at this anchor, in stage px (wrist / finger), when available. */
+  widthPx?: number;
 }
 
 export interface Anchors {
@@ -45,8 +47,10 @@ export const REF_MM = {
   shoulderSpan: 360, // pose 11 ↔ 12
 };
 
+export const WRIST_OFFSET_MM = 9;
+
 const FINGERS: Record<FingerName, [number, number]> = { index: [5, 6], middle: [9, 10], ring: [13, 14], pinky: [17, 18] };
-const FACE_IDX = [1, 6, 10, 152, 234, 93, 132, 454, 323, 361] as const;
+const FACE_IDX = [1, 152, 234, 93, 132, 454, 323, 361] as const;
 const POSE_IDX = [0, 9, 10, 11, 12] as const;
 
 const tmpM = new THREE.Matrix4();
@@ -124,7 +128,8 @@ export class AnchorSolver {
     const n = new THREE.Vector3().subVectors(i5, w).cross(new THREE.Vector3().subVectors(p17, w)).normalize();
     const dorsal = isRight ? n.clone().negate() : n;
 
-    const wristOrigin = w.clone().addScaledVector(forearm, 16 * pxPerMm);
+    // Landmark 0 sits on the wrist crease; a bangle rests just past the wrist bone.
+    const wristOrigin = w.clone().addScaledVector(forearm, WRIST_OFFSET_MM * pxPerMm);
     const wrist = { ...frameFromAxes(wristOrigin, dorsal, forearm), pxPerMm, visible: 1 };
 
     const fingers = {} as Record<FingerName, AnchorFrame>;
@@ -153,7 +158,6 @@ export class AnchorSolver {
     const pxPerMm = this.scale(fw / REF_MM.faceWidth, t);
     const across = new THREE.Vector3().subVectors(p[cB], p[cA]).normalize();
     const roll = Math.atan2(across.y, across.x);
-    const down = new THREE.Vector3().subVectors(p[152], p[10]).normalize();
     const centre = p[cA].clone().lerp(p[cB], 0.5);
 
     const dA = Math.hypot(p[1].x - p[cA].x, p[1].y - p[cA].y);
@@ -162,10 +166,13 @@ export class AnchorSolver {
     const yaw = (rA - 0.5) * Math.PI * 0.9;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, roll, "YXZ"));
 
+    // The face model has no ear landmarks. The earlobe lies one more step down the cheek contour
+    // past 132/361 (extrapolating the 93→132 line), just outside it. Calibrated against a real
+    // pierced-ear photo, where it landed within ~2 mm of the actual piercing.
     const lobe = (c: number, m1: number, m2: number) => {
-      const base = p[m1].clone().lerp(p[m2], 0.5);
+      const base = p[m1].clone().lerp(p[m2], 1.95);
       const out = new THREE.Vector3().subVectors(p[c], centre).setZ(0).normalize();
-      return base.addScaledVector(out, 0.035 * fw).addScaledVector(down, 0.02 * fw).setZ(p[c].z - 0.04 * fw);
+      return base.addScaledVector(out, 0.03 * fw).setZ(p[c].z - 0.04 * fw);
     };
     const earLeftImage: AnchorFrame = { position: lobe(cA, m1A, m2A), quaternion: q.clone(), pxPerMm, visible: smoothstep(0.17, 0.31, rA), roll };
     const earRightImage: AnchorFrame = { position: lobe(cB, m1B, m2B), quaternion: q.clone(), pxPerMm, visible: smoothstep(0.17, 0.31, 1 - rA), roll };

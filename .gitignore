@@ -7,3 +7,9 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# third-party test photos (licensed for testing, not redistributed)
+testdata/
+
+# QA recordings (large, local)
+recordings/

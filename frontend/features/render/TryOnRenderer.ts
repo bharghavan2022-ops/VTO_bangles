@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { FingerName, MetalId, ModelSpec, Product, RingSpec } from "@/lib/types";
 import { buildJewel, type Jewel } from "../jewellery/builders";
-import { occluderMaterial, type Quality } from "../jewellery/materials";
+import { contactShadowMaterial, occluderMaterial, type Quality } from "../jewellery/materials";
 import type { AnchorFrame, Anchors } from "../tracking/solvers";
 
 export interface Adjust {
@@ -65,6 +65,7 @@ export class TryOnRenderer {
   private occ: { wrist: THREE.Mesh; fingers: Record<FingerName, THREE.Mesh>; neck: THREE.Mesh };
   private debugPts: THREE.Points;
   private key = new THREE.DirectionalLight(0xffffff, 1.4);
+  private shadowMat = contactShadowMaterial(0.42);
   private pend = new WeakMap<THREE.Object3D, Pendulum>();
   private prevPos = new Map<string, { p: THREE.Vector3; v: THREE.Vector3 }>();
   private lastFrame = performance.now();
@@ -77,7 +78,8 @@ export class TryOnRenderer {
   onLight?: (l: LightReading) => void;
 
   constructor(canvas: HTMLCanvasElement, public quality: Quality) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    // stencil: true — limb occluders write a stencil mask that clips contact shadows to skin.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(1); // canvas is sized to the source frame; CSS does the fitting
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -161,9 +163,20 @@ export class TryOnRenderer {
       });
       const spec = item.product.try_on.model.spec as ModelSpec;
       const n = spec.type === "earring" ? 2 : 1;
-      const jewels = Array.from({ length: n }, () => buildJewel(spec, { metal: item.metal, quality: this.quality, size: item.size }));
+      const jewels = Array.from({ length: n }, () => buildJewel(spec, { metal: item.metal, quality: this.quality, size: item.size, lod: "far" }));
       jewels.forEach((j) => {
         j.root.visible = false;
+        j.root.traverse((o) => (o.renderOrder = 2));
+        if ((spec.type === "bangle" || spec.type === "ring") && j.innerRadiusMm && j.thicknessMm) {
+          // Contact shadow hugging the band; clipped to the limb's stencil so it lands only on skin.
+          const t = j.thicknessMm;
+          const shadow = new THREE.Mesh(
+            new THREE.TorusGeometry(j.innerRadiusMm + t * 0.4, t * (spec.type === "ring" ? 1.0 : 1.15), 24, 128),
+            this.shadowMat,
+          );
+          shadow.renderOrder = 1;
+          j.root.add(shadow);
+        }
         this.jewelRoot.add(j.root);
       });
       this.live.set(item.key, { item, sig, jewels });
@@ -244,22 +257,41 @@ export class TryOnRenderer {
       }
       if (spec.type === "bangle" && a.wrist) {
         const j = jewels[0];
-        this.place(j.root, a.wrist, adj, bangleStack);
-        bangleStack += (j.widthMm ?? 5) + 1.6;
+        const f = a.wrist;
+        const inner = j.innerRadiusMm ?? 30;
+        // Fit to the measured wrist: a bangle's inner diameter relative to a typical 53.5 mm wrist
+        // (2.4″ ≈ 1.07×, 2.6″ ≈ 1.13×, 2.8″ ≈ 1.19×) is applied to *this* wrist's apparent width.
+        let fit = 1;
+        let half = 26;
+        if (f.widthPx) {
+          half = f.widthPx / 2 / f.pxPerMm;
+          fit = THREE.MathUtils.clamp(((inner * 2) / 53.5) * half / inner, 0.6, 1.5);
+        }
+        this.place(j.root, f, { ...adj, scale: adj.scale * fit }, bangleStack);
+        // Gravity: a loose bangle rests on the upper side of the forearm with the gap underneath,
+        // instead of floating centred like a hoop. Shift it "down" (perpendicular to the arm).
+        const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(f.quaternion);
+        const down = new THREE.Vector3(0, -1, 0).addScaledVector(axis, axis.y);
+        const sag = Math.max(0, inner * fit * adj.scale - half * 0.92) * f.pxPerMm;
+        if (down.lengthSq() > 1e-4) j.root.position.addScaledVector(down.normalize(), sag * Math.min(1, down.length() * 1.2));
+        bangleStack += ((j.widthMm ?? 5) + 1.6) * fit;
         j.root.visible = true;
         const o = this.occ.wrist;
-        this.place(o, a.wrist, { ...adj, slide: 0, rotation: 0, scale: 1 }, 55);
-        o.scale.set(26 * a.wrist.pxPerMm, 19.5 * a.wrist.pxPerMm, 150 * a.wrist.pxPerMm);
+        this.place(o, f, { ...adj, slide: 0, rotation: 0, scale: 1 }, 55);
+        o.scale.set(half * 0.97 * f.pxPerMm, half * 0.74 * f.pxPerMm, 150 * f.pxPerMm);
         o.visible = true;
       } else if (spec.type === "ring" && a.fingers) {
         const finger = item.finger ?? (spec as RingSpec).finger;
         const f = a.fingers[finger];
         const j = jewels[0];
-        this.place(j.root, f, adj);
+        const inner = j.innerRadiusMm ?? 8.5;
+        // Fit snugly to the measured finger width when available.
+        const fit = f.widthPx ? THREE.MathUtils.clamp((f.widthPx / 2 / f.pxPerMm) * 1.04 / inner, 0.6, 1.5) : 1;
+        this.place(j.root, f, { ...adj, scale: adj.scale * fit });
         j.root.visible = true;
         const o = this.occ.fingers[finger];
         this.place(o, f, { ...adj, rotation: 0, scale: 1 });
-        const r = (j.innerRadiusMm ?? 8.5) * adj.scale * 0.94 * f.pxPerMm;
+        const r = inner * fit * adj.scale * 0.95 * f.pxPerMm;
         o.scale.set(r, r * 0.86, 60 * f.pxPerMm);
         o.visible = true;
       } else if (spec.type === "earring" && a.earLeftImage && a.earRightImage) {
@@ -324,7 +356,8 @@ export class TryOnRenderer {
     const warmth = (r + 1) / (b + 1);
     const reading = { luminance: lum, backlit: edge / ne > 0.18 && centre / nc < (edge / ne) * 0.6, warmth };
     // Match the jewellery's exposure and tint to the room so metal doesn't glow in a dim scene.
-    const target = THREE.MathUtils.clamp(0.45 + lum * 1.25, 0.55, 1.35);
+    // Narrow range: a bright white wall must not push exposure up and bleach gold toward silver.
+    const target = THREE.MathUtils.clamp(0.86 + lum * 0.3, 0.88, 1.12);
     this.renderer.toneMappingExposure += (target - this.renderer.toneMappingExposure) * 0.3;
     const tint = new THREE.Color(r / n / 255, g / n / 255, b / n / 255);
     const max = Math.max(tint.r, tint.g, tint.b, 1e-3);

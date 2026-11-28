@@ -42,3 +42,6 @@ next-env.d.ts
 
 # self-hosted MediaPipe runtime (copied from node_modules)
 /public/mediapipe/
+
+# local test photos (copied from /testdata, not committed)
+/public/testdata/
