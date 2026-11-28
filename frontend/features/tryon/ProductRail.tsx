@@ -29,7 +29,8 @@ export function ProductRail({
   const list = products.filter((p) => p.category === category);
   return (
     <div className="w-full">
-      <div className="no-scrollbar flex justify-center gap-1.5 overflow-x-auto px-4 pb-3" role="tablist" aria-label="Category">
+      {/* w-fit + mx-auto: only the strip itself takes pointer events (it must, to scroll on touch). */}
+      <div className="no-scrollbar pointer-events-auto mx-auto flex w-fit max-w-full gap-1.5 overflow-x-auto px-4 pb-3" role="tablist" aria-label="Category">
         {CATS.map((c) => (
           <button
             key={c}
@@ -42,7 +43,7 @@ export function ProductRail({
           </button>
         ))}
       </div>
-      <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:justify-center" aria-label="Pieces">
+      <div className="no-scrollbar pointer-events-auto mx-auto flex w-fit max-w-full snap-x gap-3 overflow-x-auto px-4 pb-1 pt-2" aria-label="Pieces">
         {list.map((p) => {
           const worn = wornIds.includes(p.id);
           const active = activeId === p.id;

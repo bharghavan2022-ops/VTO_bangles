@@ -238,12 +238,13 @@ function manualAnchors(kind: TrackerKind, W: number, H: number): Anchors {
     const fingers = Object.fromEntries(
       (["index", "middle", "ring", "pinky"] as FingerName[]).map((f, i) => [f, frame(0.4 + i * 0.07, 0.42, k, toward, new THREE.Vector3(0, 1, 0.15))]),
     ) as Record<FingerName, AnchorFrame>;
-    return { kind, wrist: frame(0.5, 0.7, k, toward, new THREE.Vector3(0, -1, 0.35)), fingers, confidence: 0, metrics: {}, points: [] };
+    // Centre of the open stage area (the controls occupy the bottom third of the screen).
+    return { kind, wrist: frame(0.5, 0.5, k, toward, new THREE.Vector3(0, -1, 0.35)), fingers, confidence: 0, metrics: {}, points: [] };
   }
   if (kind === "face") {
     const k = Math.min(W, H) / 420;
     return { kind, earLeftImage: frame(0.36, 0.55, k, new THREE.Vector3(0, 1, 0), toward), earRightImage: frame(0.64, 0.55, k, new THREE.Vector3(0, 1, 0), toward), confidence: 0, metrics: {}, points: [] };
   }
   const k = W / 620;
-  return { kind, neck: frame(0.5, 0.55, k, new THREE.Vector3(0, 1, 0), toward), confidence: 0, metrics: {}, points: [] };
+  return { kind, neck: frame(0.5, 0.42, k, new THREE.Vector3(0, 1, 0), toward), confidence: 0, metrics: {}, points: [] };
 }

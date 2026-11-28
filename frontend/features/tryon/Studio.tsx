@@ -197,6 +197,8 @@ export default function Studio() {
     const worn = items.find((i) => i.product.id === p.id);
     if (worn) return setActiveKey(worn.key);
     const it = newItem(p, active?.metal);
+    // Swapping to another piece of the same kind keeps the user's fine-tuned placement.
+    if (active && active.product.category === p.category) it.adjust = { ...active.adjust };
     if (!active || p.try_on.tracker !== tracker || items.length === 1) {
       setItems([it]);
       setActiveKey(it.key);
@@ -307,7 +309,8 @@ export default function Studio() {
           aria-label="Virtual try-on view"
         />
         <div
-          className="absolute inset-0 touch-none"
+          className={`absolute inset-0 touch-none ${active ? "cursor-grab active:cursor-grabbing" : ""}`}
+          aria-label="Drag to move the piece, pinch or scroll to resize"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -325,7 +328,7 @@ export default function Studio() {
       {/* Gate */}
       <AnimatePresence>
         {mode === "gate" && (
-          <motion.div className="absolute inset-0 flex items-center justify-center overflow-y-auto py-10" exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+          <motion.div className="absolute inset-0 flex items-center justify-center overflow-y-auto py-10" exit={{ opacity: 0, pointerEvents: "none" }} transition={{ duration: 0.4 }}>
             {firstProduct && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center">
                 <div className="aspect-square h-[85vmin] opacity-20 mix-blend-luminosity [mask-image:radial-gradient(closest-side,black_35%,transparent_100%)]">
@@ -342,8 +345,8 @@ export default function Studio() {
         )}
       </AnimatePresence>
 
-      {/* Top bar */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-5">
+      {/* Top bar: the bar itself is click-through so the stage underneath stays draggable */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-5 [&_button]:pointer-events-auto [&_[role=status]]:pointer-events-auto">
         <button onClick={exit} className="glass grid h-11 w-11 place-items-center rounded-full" aria-label="Exit try-on and stop camera">
           <Close size={20} />
         </button>
@@ -368,7 +371,7 @@ export default function Studio() {
       </div>
 
       {mode === "photo" && (
-        <div className="absolute inset-x-0 top-[4.5rem] z-10 flex justify-center px-4 md:top-20">
+        <div className="pointer-events-none absolute inset-x-0 top-[4.5rem] z-10 flex justify-center px-4 md:top-20">
           <p className="glass rounded-full px-4 py-1.5 text-center text-[0.68rem] text-white/80">
             Photo mode · simulated placement from detected landmarks, not a fit measurement
           </p>
@@ -377,17 +380,17 @@ export default function Studio() {
 
       {/* Bottom controls */}
       {mode !== "gate" && (
-        <div className="absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="pointer-events-none mb-3 px-4">
-            <div className="pointer-events-auto">
-              <Hint text={hint} />
-            </div>
+        // Click-through overlay: only the controls themselves catch the pointer, so the piece
+        // can be dragged anywhere on the stage, including behind the hint and rail rows.
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&_button]:pointer-events-auto [&_select]:pointer-events-auto">
+          <div className="mb-3 px-4">
+            <Hint text={hint} />
           </div>
 
           {items.length > 1 && (
             <div className="no-scrollbar mb-3 flex justify-center gap-2 overflow-x-auto px-4">
               {items.map((i) => (
-                <span key={i.key} className={`glass flex shrink-0 items-center gap-1 rounded-full py-1 pl-3 pr-1 text-[0.7rem] ${i.key === active?.key ? "!bg-white !text-ink" : ""}`}>
+                <span key={i.key} className={`glass pointer-events-auto flex shrink-0 items-center gap-1 rounded-full py-1 pl-3 pr-1 text-[0.7rem] ${i.key === active?.key ? "!bg-white !text-ink" : ""}`}>
                   <button onClick={() => setActiveKey(i.key)}>{i.product.name.split(" ")[0]}</button>
                   <button onClick={() => remove(i.key)} aria-label={`Remove ${i.product.name}`} className="grid h-5 w-5 place-items-center rounded-full hover:bg-black/10">
                     <Close size={12} />
