@@ -45,3 +45,4 @@ next-env.d.ts
 
 # local test photos (copied from /testdata, not committed)
 /public/testdata/
+/public/references/

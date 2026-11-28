@@ -1,0 +1,80 @@
+[
+  {
+    "id": "bangle-on-the-wrist",
+    "W": 1034,
+    "H": 697,
+    "detected": false
+  },
+  {
+    "id": "green-bangles",
+    "W": 1280,
+    "H": 1912,
+    "detected": true,
+    "handedness": "Right",
+    "wristPx": 221.24800880382418,
+    "measuredPx": null,
+    "expectedPx": 221.24800880382418,
+    "pxPerMm": 4.097185348218966,
+    "anchor": [
+      674.7450110252868,
+      934.2263161172258
+    ],
+    "across": [
+      -0.3139123389772795,
+      0.9494519700531532
+    ],
+    "along": [
+      -0.9445617856659074,
+      -0.3283337220871962
+    ],
+    "landmark0": [
+      709.031982421875,
+      946.1446142196655
+    ]
+  },
+  {
+    "id": "hands-with-bangles-sucheta-dey-kolkata-2014-01-19-6023",
+    "W": 1280,
+    "H": 1925,
+    "detected": true,
+    "handedness": "Right",
+    "wristPx": 240.7343845027619,
+    "measuredPx": null,
+    "expectedPx": 240.7343845027619,
+    "pxPerMm": 4.458044157458554,
+    "anchor": [
+      232.42499026846377,
+      578.6121789603792
+    ],
+    "across": [
+      -0.7028734467014862,
+      0.7113149217624871
+    ],
+    "along": [
+      -0.6169877468379975,
+      -0.7869727569946567
+    ],
+    "landmark0": [
+      255.92973709106445,
+      608.5926696658134
+    ]
+  },
+  {
+    "id": "mehendi-with-bangle",
+    "W": 1204,
+    "H": 1600,
+    "detected": false
+  },
+  {
+    "id": "mehndi-hands",
+    "W": 1280,
+    "H": 1920,
+    "detected": false
+  },
+  {
+    "id": "hand-made-bangles",
+    "W": 628,
+    "H": 628,
+    "detected": false
+  }
+]

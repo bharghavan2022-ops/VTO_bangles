@@ -13,3 +13,8 @@ testdata/
 
 # QA recordings (large, local)
 recordings/
+
+# reference photos belong to their authors (licences in manifest.json); re-fetch with references/run_job.ps1
+references/*/images/
+references/*/contact_sheet.jpg
+references/*/review/

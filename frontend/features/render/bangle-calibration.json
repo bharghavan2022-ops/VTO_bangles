@@ -1,0 +1,37 @@
+{
+  "source": "references/bangles",
+  "generated": "2026-11-28",
+  "unit": "W = landmark-predicted wrist width (54 mm \u00d7 px/mm at the wrist anchor)",
+  "visibleToW": 0.9,
+  "single": {
+    "outerToWrist": 1.038,
+    "outerIQR": [
+      1.032,
+      1.044
+    ],
+    "n": 2,
+    "centerAlongWrist": 0.186,
+    "alongIQR": null,
+    "nAlong": 1,
+    "tubeToWrist": 0.041,
+    "outerToVisible": 1.153,
+    "nVisible": 2
+  },
+  "stack": {
+    "outerToWrist": 1.48,
+    "outerIQR": [
+      1.323,
+      1.54
+    ],
+    "n": 3,
+    "centerAlongWrist": 0.08,
+    "alongIQR": [
+      0.065,
+      0.123
+    ],
+    "nAlong": 3,
+    "tubeToWrist": 0.066,
+    "outerToVisible": 1.294,
+    "nVisible": 1
+  }
+}

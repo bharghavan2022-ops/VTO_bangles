@@ -22,6 +22,8 @@ export interface AnchorFrame {
   roll?: number;
   /** Measured apparent limb width at this anchor, in stage px (wrist / finger), when available. */
   widthPx?: number;
+  /** Measured centre of the limb relative to `position`, in stage px (applied to re-centre pieces). */
+  centerOffset?: THREE.Vector3;
 }
 
 export interface Anchors {

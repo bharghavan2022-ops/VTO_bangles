@@ -3,7 +3,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { FingerName, MetalId, ModelSpec, Product, RingSpec } from "@/lib/types";
 import { buildJewel, type Jewel } from "../jewellery/builders";
 import { contactShadowMaterial, occluderMaterial, type Quality } from "../jewellery/materials";
-import type { AnchorFrame, Anchors } from "../tracking/solvers";
+import { WRIST_OFFSET_MM, type AnchorFrame, type Anchors } from "../tracking/solvers";
+import BANGLE_CAL from "./bangle-calibration.json";
 
 export interface Adjust {
   scale: number; // multiplier
@@ -212,6 +213,8 @@ export class TryOnRenderer {
     this.pxPerMm = f.pxPerMm;
     const along = new THREE.Vector3(0, 0, adj.slide + extraZmm).multiplyScalar(f.pxPerMm).applyQuaternion(f.quaternion);
     obj.position.copy(f.position).add(along).add(new THREE.Vector3(adj.x, adj.y, 0).multiplyScalar(f.pxPerMm));
+    // Re-centre on the limb's measured centre (the landmark anchor is often off to one side).
+    if (f.centerOffset) obj.position.add(f.centerOffset);
     obj.quaternion.copy(f.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(adj.rotation)));
     obj.scale.set(mirrorX ? -s : s, s, s);
   }
@@ -246,6 +249,7 @@ export class TryOnRenderer {
     this.occ.neck.visible = false;
 
     let bangleStack = 0;
+    const bangleCount = [...this.live.values()].filter((l) => (l.item.product.try_on.model.spec as ModelSpec).type === "bangle").length;
     for (const [key, l] of this.live) {
       const { item, jewels } = l;
       const spec = item.product.try_on.model.spec as ModelSpec;
@@ -259,22 +263,37 @@ export class TryOnRenderer {
         const j = jewels[0];
         const f = a.wrist;
         const inner = j.innerRadiusMm ?? 30;
-        // Fit to the measured wrist: a bangle's inner diameter relative to a typical 53.5 mm wrist
-        // (2.4″ ≈ 1.07×, 2.6″ ≈ 1.13×, 2.8″ ≈ 1.19×) is applied to *this* wrist's apparent width.
-        let fit = 1;
-        let half = 26;
-        if (f.widthPx) {
-          half = f.widthPx / 2 / f.pxPerMm;
-          fit = THREE.MathUtils.clamp(((inner * 2) / 53.5) * half / inner, 0.6, 1.5);
-        }
-        this.place(j.root, f, { ...adj, scale: adj.scale * fit }, bangleStack);
+        const tube = j.thicknessMm ?? 5;
+        // Fit from real-world references (references/bangles → bangle-calibration.json): a worn
+        // bangle's outer silhouette is `outerToWrist` × the wrist's apparent width. Size variants
+        // scale around the 2.6″ (60.3 mm) median, so a 2.8″ still renders looser than a 2.4″.
+        // Size and position use W, the landmark-predicted wrist width (same unit the calibration
+        // bench measures in). The skin-scan width only shapes the occluder below, so the hidden
+        // back of the bangle follows this person's actual arm outline.
+        const W = 54 * f.pxPerMm;
+        const half = (f.widthPx ?? W) / 2 / f.pxPerMm;
+        const variant = (inner * 2) / 60.3;
+        // A lone bangle is worn closer to the wrist bone; a stack sits looser, pushed against the hand.
+        const cal = bangleCount > 1 ? BANGLE_CAL.stack : BANGLE_CAL.single;
+        // Target from landmarks (W) and, when available, from the skin-measured wrist converted with
+        // the calibrated visible→W factor. Take the larger: landmark W shrinks when the hand tilts
+        // away from the camera (foreshortening), and a bangle must never render smaller than the wrist.
+        // Prefer the ratio read directly against visible wrists for this style; fall back to converting W.
+        const visibleRatio = ("outerToVisible" in cal && cal.outerToVisible) || cal.outerToWrist / BANGLE_CAL.visibleToW;
+        const fromMeasured = f.widthPx ? f.widthPx * visibleRatio : 0;
+        const targetOuterPx = Math.max(cal.outerToWrist * W, fromMeasured) * variant;
+        const fit = THREE.MathUtils.clamp(targetOuterPx / 2 / ((inner + tube) * f.pxPerMm), 0.55, 1.6);
+        // Rest position along the forearm, measured from the wrist crease in units of W.
+        const alongMm = (cal.centerAlongWrist * W) / f.pxPerMm - WRIST_OFFSET_MM;
+        this.place(j.root, f, { ...adj, scale: adj.scale * fit }, bangleStack + alongMm);
         // Gravity: a loose bangle rests on the upper side of the forearm with the gap underneath,
         // instead of floating centred like a hoop. Shift it "down" (perpendicular to the arm).
         const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(f.quaternion);
         const down = new THREE.Vector3(0, -1, 0).addScaledVector(axis, axis.y);
         const sag = Math.max(0, inner * fit * adj.scale - half * 0.92) * f.pxPerMm;
         if (down.lengthSq() > 1e-4) j.root.position.addScaledVector(down.normalize(), sag * Math.min(1, down.length() * 1.2));
-        bangleStack += ((j.widthMm ?? 5) + 1.6) * fit;
+        // Real stacks sit touching, each bangle resting against the next.
+        bangleStack += ((j.widthMm ?? 5) + 0.3) * fit;
         j.root.visible = true;
         const o = this.occ.wrist;
         this.place(o, f, { ...adj, slide: 0, rotation: 0, scale: 1 }, 55);

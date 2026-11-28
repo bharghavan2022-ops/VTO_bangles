@@ -38,9 +38,10 @@ function sample(p: Probe, sx: number, sy: number): [number, number, number] | nu
  * @param cx,cy  limb centre in stage px (y-up)
  * @param dx,dy  unit vector across the limb in stage space
  * @param expectedHalf  expected half-width in stage px (from landmark scale)
- * @returns measured full width in stage px, or null if the edges weren't found reliably
+ * @returns measured full width in stage px plus `offset`, how far the limb's true centre lies from
+ *          (cx, cy) along (dx, dy); or null if the edges weren't found reliably
  */
-export function measureWidth(p: Probe, cx: number, cy: number, dx: number, dy: number, expectedHalf: number): number | null {
+export function measureWidth(p: Probe, cx: number, cy: number, dx: number, dy: number, expectedHalf: number): { width: number; offset: number } | null {
   // Reference skin colour: centre plus two points a third of the way out.
   const refs = [0, -0.33, 0.33].map((t) => sample(p, cx + dx * t * expectedHalf, cy + dy * t * expectedHalf)).filter(Boolean) as [number, number, number][];
   if (refs.length < 2) return null;
@@ -68,5 +69,6 @@ export function measureWidth(p: Probe, cx: number, cy: number, dx: number, dy: n
   if (a === null || b === null) return null;
   // Reject wildly asymmetric hits (an edge found on background clutter rather than skin).
   if (Math.max(a, b) > Math.min(a, b) * 2.2) return null;
-  return a + b;
+  // Asymmetry is real information: the landmark anchor is off the limb's centre by (a − b) / 2.
+  return { width: a + b, offset: (a - b) / 2 };
 }

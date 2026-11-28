@@ -1,0 +1,29 @@
+{
+  "_comment": "Review status + fit readings. 'px' readings are taken off references/bangles/review/<id>.jpg (grid every 50 px). wrist = apparent wrist width across the arm at the bangle; bangle_outer = bangle's outer silhouette across the arm; center_from_crease = bangle centre's distance up the forearm from the wrist crease; tube = apparent metal thickness. First reading = the bangle nearest the hand.",
+  "_visible_to_W": { "value": 0.9, "provenance": "skin-measured / landmark-predicted wrist width on a bare wrist (testdata/hand-back-1.jpg: 321 px / 357 px); replace with the median over bare-wrist bench references as they are added" },
+  "references": [
+    { "id": "bangle-on-the-wrist", "status": "usable", "fit": "single", "view": "back of wrist, single diamond line bangle",
+      "readings": [{ "px": { "wrist": 736, "bangle_outer": 859, "tube": 25 }, "note": "edges along the bangle line: bangle (80,190)-(860,550), wrist (165,230)-(835,535); crease out of frame" }] },
+    { "id": "female-wrist-bangles", "status": "rejected", "reason": "bangles in a box, not worn" },
+    { "id": "bangle-loha-bandhano-bengal", "status": "design", "reason": "product shot: twisted gold, floral terminals" },
+    { "id": "bangle-pola-bandhano-bengal", "status": "design", "reason": "product shot: red pola with gold caps" },
+    { "id": "thela-silver-bangle-jharkhand-india", "status": "design", "reason": "product shot: open silver cuff, animal terminals" },
+    { "id": "pola-bangles", "status": "rejected", "reason": "market stall" },
+    { "id": "bracelet-jewelry", "status": "design", "reason": "product shot: linked bracelet" },
+    { "id": "punjabikada", "status": "qualitative", "reason": "forearm runs out of frame, so the second wrist edge isn't visible; shows a heavy kada resting on top of the forearm (confirms gravity sag)" },
+    { "id": "bangles-on-hands", "status": "qualitative", "reason": "interlocked hands: tracker finds no hand, and the stacks hide both wrist edges; shows stacks sliding down to the hand" },
+    { "id": "green-bangles", "status": "usable", "fit": "stack", "view": "loose glass bangle stack, forearm horizontal",
+      "readings": [{ "span": [-0.67, 0.81], "center_along": 0.05, "tube": 0.03, "note": "bangle nearest the hand; rests against the hand at the crease" }] },
+    { "id": "hands-with-bangles-sucheta-dey-kolkata-2014-01-19-6023", "status": "usable", "fit": "stack", "view": "bridal gold stack incl. enamelled kada, oblique",
+      "readings": [{ "span": [-0.95, 0.65], "center_along": 0.08, "tube": 0.08, "note": "enamelled kada nearest the hand; oblique view, ±15% uncertainty" }] },
+    { "id": "kangan-the-ceremonial-bangle", "status": "rejected", "reason": "giant sculpture, not worn" },
+    { "id": "mehendi-with-bangle", "status": "usable", "fit": "single", "view": "thin gold bangle, back of hand flat on a table",
+      "readings": [{ "px": { "wrist": 315, "bangle_outer": 359, "center_from_crease": 65, "tube": 18 }, "note": "henna hand not detected by the tracker; bangle x 388-747, wrist x 405-720 at the bangle; lower edge rests on the wrist joint" }] },
+    { "id": "mehndi-hands", "status": "qualitative", "fit": "stack", "reason": "henna hands not detected and the stacks hide both wrist edges; shows stacks resting against the hand" },
+    { "id": "silk-bangles", "status": "design", "reason": "product shot: silk-thread bangles" },
+    { "id": "henna-hands-9471295529", "status": "rejected", "reason": "henna palms, no bangles" },
+    { "id": "bangalore-bangles", "status": "rejected", "reason": "bangle being fitted at a stall, not resting on the wrist" },
+    { "id": "hand-made-bangles", "status": "usable", "fit": "stack", "view": "silk-thread stack up the forearm, fist raised",
+      "readings": [{ "px": { "wrist": 163, "bangle_outer": 211, "center_from_crease": 30, "tube": 12 }, "note": "fist not detected; top bangle x 207-418, wrist x 232-395 just above it" }] }
+  ]
+}

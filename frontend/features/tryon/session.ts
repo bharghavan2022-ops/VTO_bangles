@@ -161,26 +161,43 @@ export class TryOnSession {
         if (raw === null) return;
         // Keep the measurement within a plausible band around the landmark-based estimate so a
         // merged neighbouring finger or a shadow edge can't produce an absurd fit.
-        const wpx = THREE.MathUtils.clamp(raw, expected * lo, expected * hi);
-        let flt = this.widthFilters.get(key);
-        if (!flt) this.widthFilters.set(key, (flt = new OneEuro(0.5, 0.002)));
-        this.widths[key] = t === null ? wpx : flt.filter(wpx, t);
+        const wpx = THREE.MathUtils.clamp(raw.width, expected * lo, expected * hi);
+        const off = THREE.MathUtils.clamp(raw.offset, -wpx * 0.3, wpx * 0.3);
+        const smooth = (k2: string, v: number) => {
+          let flt = this.widthFilters.get(k2);
+          if (!flt) this.widthFilters.set(k2, (flt = new OneEuro(0.5, 0.002)));
+          return t === null ? v : flt.filter(v, t);
+        };
+        this.widths[key] = smooth(key, wpx);
+        this.offsets[key] = smooth(`${key}:offset`, off);
       };
       run("wrist", a.wrist, 27, 0.75, 1.2);
       for (const [name, f] of Object.entries(a.fingers)) run(name, f, 9, 0.85, 1.2);
     }
-    a.wrist.widthPx = this.widths.wrist;
-    for (const [name, f] of Object.entries(a.fingers)) f.widthPx = this.widths[name];
+    const apply = (key: string, f: AnchorFrame) => {
+      f.widthPx = this.widths[key];
+      const off = this.offsets[key];
+      if (off) {
+        const across = new THREE.Vector3(1, 0, 0).applyQuaternion(f.quaternion).setZ(0);
+        f.centerOffset = across.normalize().multiplyScalar(off);
+      }
+    };
+    apply("wrist", a.wrist);
+    for (const [name, f] of Object.entries(a.fingers)) apply(name, f);
     if (process.env.NODE_ENV !== "production") {
       (window as unknown as { __vto?: unknown }).__vto = {
         widths: { ...this.widths },
+        offsets: { ...this.offsets },
         expected: { wrist: 54 * a.wrist.pxPerMm, finger: 18 * a.wrist.pxPerMm },
       };
     }
   }
 
+  private offsets: Record<string, number> = {};
+
   private resetWidths() {
     this.widths = {};
+    this.offsets = {};
     this.widthFilters.clear();
   }
 

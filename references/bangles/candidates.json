@@ -1,0 +1,23 @@
+{
+  "_comment": "Wikimedia Commons file titles to evaluate as real-world bangle fit references. Stage 1 (fetch) downloads them; stage 2 (review) marks each usable or rejected in annotations.json.",
+  "titles": [
+    "File:Bangle on the wrist.jpg",
+    "File:Female wrist bangles.jpg",
+    "File:Bangle ,Loha bandhano, Bengal.jpg",
+    "File:Bangle ,Pola bandhano, Bengal.jpg",
+    "File:Thela, Silver Bangle, Jharkhand, India.jpg",
+    "File:Pola (bangles).jpg",
+    "File:Bracelet (jewelry).jpg",
+    "File:Punjabikada.jpg",
+    "File:Bangles on hands.JPG",
+    "File:Green Bangles.jpg",
+    "File:Hands with Bangles - Sucheta Dey - Kolkata 2014-01-19 6023.JPG",
+    "File:Kangan - the Ceremonial bangle.jpg",
+    "File:Mehendi with bangle.jpg",
+    "File:Mehndi hands.jpg",
+    "File:Silk bangles.jpg",
+    "File:Henna hands (9471295529).jpg",
+    "File:Bangalore bangles.jpg",
+    "File:Hand made bangles.jpg"
+  ]
+}
